@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.0.0] - 2026-12-15
 
-The Vyrox v1 platform release (see `vyrox-engg/releases/v1.md`). Contains everything listed below that was previously unreleased.
+The Vyrox v1 platform release (see `vyrox-hq/releases/v1.md`). Contains everything listed below that was previously unreleased.
 
 ### Added
 - **Durable, shared nonce/replay store backed by Redis.** Request
