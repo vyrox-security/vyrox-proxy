@@ -41,6 +41,14 @@ jobs:
 
   audit:
     runs-on: ubuntu-latest
+    # audit-check posts its findings as a check run. With only `contents: read`
+    # that post fails with "Resource not accessible by integration", and it only
+    # tries when there is something to report: the run went red on two
+    # "unmaintained" warnings while finding zero vulnerabilities. I grant
+    # checks: write to this job alone; the build job keeps read-only.
+    permissions:
+      contents: read
+      checks: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
