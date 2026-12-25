@@ -88,7 +88,7 @@ pub struct AuditEntry {
     /// Target hostname or device ID.
     pub host: String,
 
-    /// Discord username who approved this action.
+    /// Console user who approved this action.
     pub approved_by: String,
 
     /// Honesty label recording that the action targeted a demo/mock fleet
@@ -179,7 +179,7 @@ impl ChainState {
 /// 5. Advances the chain state to the new entry's hash.
 ///
 /// Any I/O failure is propagated to the caller, which currently
-/// releases the nonce and surfaces HTTP 500 so the bot can retry.
+/// releases the nonce and surfaces HTTP 500 so the caller can retry.
 pub async fn append_audit(
     path: &str,
     state: &ChainState,

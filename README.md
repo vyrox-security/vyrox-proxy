@@ -60,7 +60,7 @@ Prerequisites:
 1. Start the local stack using the compose file in `vyrox-deploy`.
 
 ```bash
-# Start ingestion, worker, Discord bot, and proxy from the shared compose file
+# Start ingestion, worker, console, and proxy from the shared compose file
 docker compose -f ../vyrox-deploy/docker-compose.yml up -d
 ```
 

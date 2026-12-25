@@ -2,8 +2,8 @@
 //!
 //! ## Why this module exists
 //!
-//! Discord retries webhook deliveries. Network blips between the Discord
-//! bot and this proxy cause retries. A human-approved containment action
+//! Network blips between the console API's approval path and this proxy
+//! cause retries. A human-approved containment action
 //! (e.g. "isolate workstation-47") must execute **exactly once**, no
 //! matter how many times the request arrives.
 //!
@@ -19,7 +19,7 @@
 //!
 //! ## Design
 //!
-//! Each `ExecuteRequest` carries a `request_id` (UUID-v4 from the bot).
+//! Each `ExecuteRequest` carries a `request_id` (UUID-v4 from the caller).
 //! On first sight we record it as "in flight". Once execution completes
 //! we mark it "done" along with the response that was returned. If the
 //! same request_id arrives again we either:
@@ -256,7 +256,7 @@ impl NonceStore {
     /// there is no window where two concurrent callers both see `FreshClaim`.
     ///
     /// On the Redis backend a transport error is surfaced to the caller rather
-    /// than swallowed: failing closed (the caller returns 5xx and the bot
+    /// than swallowed: failing closed (the caller returns 5xx and the client
     /// retries) is safer than failing open (skipping dedup and risking a
     /// double-execute).
     ///
