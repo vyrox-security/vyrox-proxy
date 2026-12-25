@@ -38,10 +38,16 @@ Rate limiting exists because compromised credentials plus high automation is a b
 	|\
 	| +--> [Audit log append]
 	|
-	+--> [DRY_RUN=true] -> [return executed,dry_run]
+	+--> [action unsupported by provider] -> [501]
 	|
-	+--> [DRY_RUN=false] -> [EDR API call] -> [response]
+	+--> [per-tenant edr_credentials] -> [tenant's EDR API call] -> [response]
+	|        (a demo tenant's base_url points at the bundled mock EDR)
+	|
+	+--> [no usable credentials] -> [EDR_PROVIDER fallback] -> [response]
+	         (noop by default: logs the intent, calls nothing)
 ```
+
+The proxy always dispatches. There is no DRY_RUN switch. Which EDR it calls comes from the per-tenant `edr_credentials` in the signed request, so a demo tenant whose credentials point at the bundled mock EDR runs the same execute and rollback path against a simulated fleet. The signed `simulated` flag marks such an action in the audit entry and the response (`{"status": ..., "simulated": ...}`); it does not change what the proxy does. A request with no usable credentials falls back to `EDR_PROVIDER`, which is meant for local dev and CI.
 
 ## Quickstart
 
@@ -77,14 +83,28 @@ cargo fmt -- --check
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| VYROX_HMAC_SECRET | Yes | None | Shared request signing key [secret] |
-| DRY_RUN | No | true | If true, logs actions and skips live EDR calls |
+| VYROX_PROXY_SECRET | Yes, unless VYROX_HMAC_SECRET is set | None | Dedicated request signing key, preferred over `VYROX_HMAC_SECRET`. In production the key in use must be at least 32 bytes or the proxy refuses to start [secret] |
+| VYROX_HMAC_SECRET | Fallback | None | Shared signing key, used (with a warning) only when `VYROX_PROXY_SECRET` is unset. The proxy refuses to start if neither is set [secret] |
+| VYROX_ENV / ENVIRONMENT | No | None | Either set to `production` turns on the fail-closed boot checks: signing key length and a required Redis nonce store |
 | AUDIT_LOG_PATH | No | ./audit.jsonl | Append-only JSONL audit log output path |
-| REDIS_URL | No | None | Redis connection URL for the durable, shared nonce/replay store. When set, request de-duplication survives a restart and works across multiple proxy instances. When unset, the proxy falls back to an in-memory store (single process, lost on restart) and logs a warning. `rediss://` URLs use TLS. |
+| BIND_ADDR | No | 0.0.0.0:3000 | Listen address. Plain HTTP on a non-loopback address refuses to start unless `ALLOW_INSECURE=true` |
+| TLS_CERT_PATH | No | None | PEM certificate. Set together with `TLS_KEY_PATH` to serve TLS directly; setting only one of the two fails boot |
+| TLS_KEY_PATH | No | None | PEM private key, paired with `TLS_CERT_PATH` |
+| ALLOW_INSECURE | No | false | Acknowledges plain HTTP on a non-loopback `BIND_ADDR`, for running behind a TLS-terminating reverse proxy |
+| REDIS_URL | No | None | Redis connection URL for the durable, shared nonce/replay store. When set, request de-duplication survives a restart and works across multiple proxy instances. When unset, the proxy refuses to start unless `VYROX_PROXY_ALLOW_EPHEMERAL_NONCE` is set. `rediss://` URLs use TLS. |
 | NONCE_REDIS_URL | No | None | Overrides `REDIS_URL` for the nonce store only |
 | NONCE_RETENTION_SECONDS | No | 600 | How long a processed `request_id` is remembered (Redis key TTL) |
+| VYROX_PROXY_ALLOW_EPHEMERAL_NONCE | No | false | Accepts the in-memory nonce store (single process, lost on restart) when no Redis URL is set. Dev and CI only; ignored in production |
 | RATE_LIMIT_PER_TENANT | No | 50 | Requests per second allowed per tenant before that tenant gets 429s. Other tenants are unaffected. |
 | RATE_LIMIT_GLOBAL | No | 1000 | Global requests-per-second safety ceiling across all callers, checked before signature verification to shed floods |
+| EDR_PROVIDER | No | noop | Fallback EDR, used only when a request carries no usable per-tenant `edr_credentials`. `noop` logs the intent and calls nothing; `crowdstrike` uses the `CROWDSTRIKE_*` variables. Any other value fails boot |
+| CROWDSTRIKE_BASE_URL | No | https://api.crowdstrike.com | Falcon API base URL for the `crowdstrike` fallback |
+| CROWDSTRIKE_CLIENT_ID | With EDR_PROVIDER=crowdstrike | None | Falcon OAuth2 client id for the fallback |
+| CROWDSTRIKE_CLIENT_SECRET | With EDR_PROVIDER=crowdstrike | None | Falcon OAuth2 client secret for the fallback [secret] |
+| EDR_HTTP_TIMEOUT_SECS | No | 30 | Timeout in seconds for each EDR HTTP call |
+| SENTRY_DSN | No | None | Sentry error reporting. Unset disables it. EDR response bodies are scrubbed before an event is sent |
+| SENTRY_ENVIRONMENT | No | None | Environment tag on Sentry events |
+| RUST_LOG | No | error | Log filter (`tracing` env-filter syntax), e.g. `info` to see dispatch and boot logs |
 
 ## Request Authentication
 
